@@ -8,6 +8,7 @@ writes them; `nix flake check` has one `files:<path>` drift check per file.
 | `LICENSE` | `repoKit.license.spdx` (`MIT`, `CC-BY-4.0`, or `null`) | SPDX licence text |
 | `.envrc` | `repoKit.envrc.enable` | `.envrc.local` (if present), then `use flake`, then `.env` |
 | `.editorconfig` | `repoKit.editorconfig.enable`, `.settings` | one editor baseline; `settings` adds or overrides sections (home-manager's `editorconfig.settings` shape) |
+| `.gitignore` | `repoKit.gitignore.enable` (off by default; the template turns it on), `.extra` | the fleet's baseline ([`gitignore/default`](../../gitignore/default)): Nix `result` links, `.direnv/`, `.envrc.local`, `.env`, `.DS_Store`; `extra` appends this repository's own lines |
 | `.devcontainer/devcontainer.json` | `repoKit.devcontainer.enable` | the fleet's shared, public image (`:1`) |
 | `.github/dependabot.yml` | `repoKit.dependabot.enable` (off by default; the template turns it on), `.githubActions.directories`, `.githubActions.settings`, `.updates` | the fleet's github-actions entry (weekly, one group, 7-day cooldown); see below |
 | `.github/` community files | `repoKit.community.enable` (off by default; set `owner` and `conductContact`) | Code of Conduct (Contributor Covenant 3.0), CONTRIBUTING, SECURITY, SUPPORT, issue forms and `config.yml`, PR template |

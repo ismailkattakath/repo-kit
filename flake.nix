@@ -60,6 +60,7 @@
             holder = "Ismail Kattakath";
           };
           dependabot.enable = true;
+          gitignore.enable = true;
         };
 
         perSystem =

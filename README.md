@@ -33,7 +33,7 @@ nix run github:ismailkattakath/repo-kit#init -- my-repo 2026 "Your Name" "One li
 git add -A && nix run .#write-files
 ```
 
-`init` copies the template (flake, `.gitignore`, the shared CI caller)
+`init` copies the template (flake, the shared CI caller, a README stub)
 and fills its required fields, the ones the header of `template/flake.nix` lists. Each
 `throw` there stops a plain `nix flake init -t github:ismailkattakath/repo-kit` until you
 set it by hand.
