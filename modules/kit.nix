@@ -87,8 +87,10 @@ let
     workspaceFolder = "/workspaces/${cfg.name}";
     workspaceMount = "source=\${localWorkspaceFolder},target=/workspaces/${cfg.name},type=bind";
     # `-C /`: git must not inspect the workspace first, or a git worktree (whose .git points at
-    # a host path absent in the container) fails the command itself.
-    postStartCommand = "git -C / config --global --add safe.directory \${containerWorkspaceFolder}";
+    # a host path absent in the container) fails the command itself. onCreate, not postStart:
+    # the spec runs postCreate BEFORE postStart, so a postCreate `nix develop` could not read
+    # the repo (nix-config ADR-015 §3, 2026-12-02).
+    onCreateCommand = "git -C / config --global --add safe.directory \${containerWorkspaceFolder}";
     # Trust THIS workspace's .envrc once, at create (the image bakes direnv + nix-direnv and
     # no whitelist): a nested clone or any other .envrc still asks.
     postCreateCommand = "direnv allow \${containerWorkspaceFolder}";
