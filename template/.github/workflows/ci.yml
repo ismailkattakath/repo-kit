@@ -27,7 +27,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - uses: kattakath/.github/actions/gate@a605631adbddd3bc935eda81ff2107f3616b40c6 # v1.0.2
+      # Fails when a commit in this event's range carries AI attribution (a Co-Authored-By
+      # trailer naming Claude, a Claude-Session trailer, a Claude Code footer). Here, not in a
+      # local hook, because Codespaces pushes and squash merges skip every local hook.
+      - uses: ismailkattakath/repo-kit/actions/no-ai-trailer@2c2632e1fd3dd75283568120cfbb94b60dc8eef9 # 2026-12-04
+      - if: ${{ !cancelled() }}
+        uses: kattakath/.github/actions/gate@a605631adbddd3bc935eda81ff2107f3616b40c6 # v1.0.2
         with:
           needs: ${{ toJSON(needs) }}
           expect: '{"flake-check": true}'
