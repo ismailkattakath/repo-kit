@@ -119,6 +119,7 @@
             # copies the template into the current (empty) directory and fills its four
             # required fields. The ONE implementation of the fill: kattakath/.github's
             # new-repo.sh calls it, and this repo's CI instantiates the template with it.
+            apps.init.meta.description = "Start a repository from the template in the current empty directory: init NAME YEAR HOLDER DESCRIPTION";
             apps.init.program = pkgs.writeShellApplication {
               name = "repo-kit-init";
               runtimeInputs = [ pkgs.python3 ];
