@@ -271,28 +271,25 @@ in
     };
   };
 
-  options.perSystem = flake-parts-lib.mkPerSystemOption (
-    { ... }:
-    {
-      options.repoKit = {
-        devPackages = mkOption {
-          type = types.listOf types.package;
-          default = [ ];
-          description = "ONE list: the devShell's packages, and what `toolchain-complete` builds against.";
-        };
-        requiredBins = mkOption {
-          type = types.listOf types.str;
-          default = [ ];
-          description = "Binaries the repo shells out to; `toolchain-complete` fails if the devShell lacks one.";
-        };
-        shellHook = mkOption {
-          type = types.lines;
-          default = "";
-          description = "Run on entering the devShell (e.g. a hint when a required environment variable is unset).";
-        };
+  options.perSystem = flake-parts-lib.mkPerSystemOption (_: {
+    options.repoKit = {
+      devPackages = mkOption {
+        type = types.listOf types.package;
+        default = [ ];
+        description = "ONE list: the devShell's packages, and what `toolchain-complete` builds against.";
       };
-    }
-  );
+      requiredBins = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = "Binaries the repo shells out to; `toolchain-complete` fails if the devShell lacks one.";
+      };
+      shellHook = mkOption {
+        type = types.lines;
+        default = "";
+        description = "Run on entering the devShell (e.g. a hint when a required environment variable is unset).";
+      };
+    };
+  });
 
   config = {
     systems = lib.mkDefault (import ../lib/systems.nix);
@@ -337,7 +334,16 @@ in
 
         treefmt = {
           projectRootFile = "flake.nix";
+          # nixfmt formats; deadnix (unused bindings) and statix (anti-patterns) lint-fix, the
+          # same three as kattakath/nix-config's treefmt.nix, run in the same order there.
           programs.nixfmt.enable = lib.mkDefault true;
+          programs.deadnix.enable = lib.mkDefault true;
+          programs.statix.enable = lib.mkDefault true;
+          settings.formatter = {
+            deadnix.priority = lib.mkDefault 1;
+            statix.priority = lib.mkDefault 2;
+            nixfmt.priority = lib.mkDefault 3;
+          };
           # Generated files belong to their `files:` drift checks; a formatter rewriting one
           # would fight them.
           settings.global.excludes = builtins.attrNames config.files.file;
