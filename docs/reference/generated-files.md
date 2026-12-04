@@ -10,7 +10,7 @@ writes them; `nix flake check` has one `files:<path>` drift check per file.
 | `.editorconfig` | `repoKit.editorconfig.enable`, `.settings` | one editor baseline; `settings` adds or overrides sections (home-manager's `editorconfig.settings` shape) |
 | `.gitignore` | `repoKit.gitignore.enable` (off by default; the template turns it on), `.extra` | the fleet's baseline ([`gitignore/default`](../../gitignore/default)): Nix `result` links, `.direnv/`, `.envrc.local`, `.env`, `.DS_Store`; `extra` appends this repository's own lines |
 | `.devcontainer/devcontainer.json` | `repoKit.devcontainer.enable` | the fleet's shared, public image (`:1`) |
-| `.github/dependabot.yml` | `repoKit.dependabot.enable` (off by default; the template turns it on), `.githubActions.directories`, `.githubActions.settings`, `.updates` | the fleet's github-actions entry (weekly, one group, 7-day cooldown); see below |
+| `.github/dependabot.yml` | `repoKit.dependabot.enable` (on by default), `.githubActions.directories`, `.githubActions.settings`, `.updates` | the fleet's github-actions entry (weekly, one group, 7-day cooldown); see below |
 | `.github/` community files | `repoKit.community.enable` (off by default; set `owner` and `conductContact`) | Code of Conduct (Contributor Covenant 3.0), CONTRIBUTING, SECURITY, SUPPORT, issue forms and `config.yml`, PR template |
 
 Turn `community` on **only in an owner's public `.github` repository**. GitHub serves those
@@ -23,13 +23,15 @@ GitHub reads only a repository's own `.github/dependabot.yml`; nothing is inheri
 the owner. So the fleet's entry is generated here, and a repository **adds** to it rather than
 copying it.
 
-### Opting in
+### Adopting it
 
-The file is **opt-in**, so a repo-kit lock bump never turns an existing repository's drift
-check red. A repository made from the template already has it on.
+The file is **on by default**, so every consumer's action pins move. A repo-kit lock bump that
+brings this default turns the `files:.github/dependabot.yml` drift check red until the
+repository regenerates the file (or sets `repoKit.dependabot.enable = false;` to keep a
+hand-written one).
 
 1. Bump `repo-kit` in `flake.lock`.
-2. Set `repoKit.dependabot.enable = true;` and **every option your current file needs** (the
+2. Set **every option your current file needs** (the
    table below). Do this **before** `write-files`: the written file holds only what the
    options say, so a hand-written npm entry or commit prefix that is not an option yet is lost.
 3. `git add -A && nix run .#write-files`, then `nix flake check`.

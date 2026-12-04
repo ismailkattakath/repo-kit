@@ -236,8 +236,8 @@ in
     dependabot = {
       enable = mkOption {
         type = types.bool;
-        default = false;
-        description = "Generate .github/dependabot.yml: the fleet's github-actions entry (weekly, one group, 7-day cooldown) plus repoKit.dependabot.updates. Opt-in, so a repo-kit bump never turns a consumer's drift check red; the template turns it on for new repos. Set the other dependabot options BEFORE `nix run .#write-files`, or the written file drops a repo's extra entries.";
+        default = true;
+        description = "Generate .github/dependabot.yml: the fleet's github-actions entry (weekly, one group, 7-day cooldown) plus repoKit.dependabot.updates. On by default, so every consumer's action pins move; a consumer with a hand-written file sets the other dependabot options BEFORE `nix run .#write-files`, or the written file drops its extra entries (set enable = false to keep a hand-written file).";
       };
       githubActions = {
         directories = mkOption {

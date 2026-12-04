@@ -36,6 +36,8 @@
       { flake-parts-lib, ... }:
       let
         kit = flake-parts-lib.importApply ./modules/kit.nix { inherit inputs; };
+        # Beyond "/": the template's workflows (see repoKit.dependabot below).
+        kitActionDirs = [ "/template/.github/workflows" ];
       in
       {
         imports = [ kit ];
@@ -61,7 +63,10 @@
             year = "2026";
             holder = "Ismail Kattakath";
           };
-          dependabot.enable = true;
+          # /template/.github/workflows: Dependabot scans a non-root directory's own YAML files
+          # (dependabot-core github_actions file_fetcher.rb, workflow_files), so `/template`
+          # alone would match nothing and the template's pins would only move by hand.
+          dependabot.githubActions.directories = kitActionDirs;
           gitignore.enable = true;
         };
 
@@ -110,7 +115,12 @@
                 ) "lib.dependabot: an added ecosystem lacks the 7-day cooldown";
                 pkgs.runCommandLocal "lib-dependabot-cases" { } ''
                   # The module renders through the same function: same options, same bytes.
-                  cmp ${config.files.file.".github/dependabot.yml".source} ${mk { src = self'; }}
+                  cmp ${config.files.file.".github/dependabot.yml".source} ${
+                    mk {
+                      src = self';
+                      directories = kitActionDirs;
+                    }
+                  }
                   echo "unlisted action reported; shared-key override rejected; cooldown added; module == lib" > "$out"
                 '';
             };
