@@ -1,0 +1,31 @@
+name: no-ai-trailer
+description: >-
+  Fail when a commit in this event's range carries AI attribution: a Co-Authored-By trailer
+  naming Claude or Anthropic, a Claude-Session trailer, or a "Generated with Claude Code"
+  footer. Runs in a CI gate job, so it sees every way a commit reaches the default branch:
+  direct and Codespaces pushes, squash merges (their push), PRs and the merge queue.
+
+# Why CI and not a pre-push hook: Codespaces pushes and GitHub's squash merges never pass
+# through a local hook (fleet audit A1: 0 of 8 leaks would have been caught there). Only the
+# event's own range is scanned (push: before..sha, PR: base..head, merge group: base..head),
+# so a leak already on main reports once, on the push that brought it, instead of failing
+# every later run.
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        filter: blob:none # commit messages only; no file contents
+        persist-credentials: false
+    - name: no AI attribution in the range
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        SHA: ${{ github.sha }}
+        BEFORE: ${{ github.event.before }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        MQ_BASE: ${{ github.event.merge_group.base_sha }}
+        MQ_HEAD: ${{ github.event.merge_group.head_sha }}
+      run: bash "$GITHUB_ACTION_PATH/check.sh"

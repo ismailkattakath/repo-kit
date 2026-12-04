@@ -37,7 +37,10 @@
       let
         kit = flake-parts-lib.importApply ./modules/kit.nix { inherit inputs; };
         # Beyond "/": the template's workflows (see repoKit.dependabot below).
-        kitActionDirs = [ "/template/.github/workflows" ];
+        kitActionDirs = [
+          "/actions/no-ai-trailer"
+          "/template/.github/workflows"
+        ];
       in
       {
         imports = [ kit ];

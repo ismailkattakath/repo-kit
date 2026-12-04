@@ -23,7 +23,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - uses: kattakath/.github/actions/gate@a605631adbddd3bc935eda81ff2107f3616b40c6 # v1.0.2
+      # The kit's own no-ai-trailer action from THIS checkout, so every change to it is
+      # exercised before a consumer pins it (consumers call it by SHA).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./actions/no-ai-trailer
+      - if: ${{ !cancelled() }}
+        uses: kattakath/.github/actions/gate@a605631adbddd3bc935eda81ff2107f3616b40c6 # v1.0.2
         with:
           needs: ${{ toJSON(needs) }}
           expect: '{"gitleaks": true, "flake-check": true}'

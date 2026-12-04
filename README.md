@@ -80,6 +80,18 @@ reusable for a weekly lock bump.
 Edit the options, never the generated files: `nix flake check` fails when a file differs
 from what the kit generates.
 
+## CI: no AI attribution
+
+[`actions/no-ai-trailer`](actions/no-ai-trailer/action.yml) fails a gate job when a commit in
+the event's range carries a Co-Authored-By trailer naming Claude or Anthropic, a
+`Claude-Session` trailer or a "Generated with Claude Code" footer. It runs in CI because
+Codespaces pushes and squash merges skip every local hook. Call it as the first step of the
+`gate` job, pinned by SHA (Dependabot moves the pin):
+
+```yaml
+      - uses: ismailkattakath/repo-kit/actions/no-ai-trailer@<sha> # <date or version>
+```
+
 ## Contributing
 
 Issues and pull requests are welcome. Run `nix flake check` before opening one.
