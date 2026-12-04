@@ -11,6 +11,7 @@ writes them; `nix flake check` has one `files:<path>` drift check per file.
 | `.gitignore` | `repoKit.gitignore.enable` (off by default; the template turns it on), `.extra` | the fleet's baseline ([`gitignore/default`](../../gitignore/default)): Nix `result` links, `.direnv/`, `.envrc.local`, `.env`, `.DS_Store`; `extra` appends this repository's own lines |
 | `.devcontainer/devcontainer.json` | `repoKit.devcontainer.enable` | the fleet's shared, public image (`:1`) |
 | `.github/dependabot.yml` | `repoKit.dependabot.enable` (on by default), `.githubActions.directories`, `.githubActions.settings`, `.updates` | the fleet's github-actions entry (weekly, one group, 7-day cooldown); see below |
+| `.claude/settings.json` | `repoKit.claude.enable` (off by default; the template turns it on), `.settings` | this repository's Claude Code settings (`settings`, written as-is) plus the fleet's `attribution` block: no Co-Authored-By trailer, no PR footer, no session link. Move a hand-written file's keys into `settings` before `write-files` |
 | `.github/` community files | `repoKit.community.enable` (off by default; set `owner` and `conductContact`) | Code of Conduct (Contributor Covenant 3.0), CONTRIBUTING, SECURITY, SUPPORT, issue forms and `config.yml`, PR template |
 
 Turn `community` on **only in an owner's public `.github` repository**. GitHub serves those

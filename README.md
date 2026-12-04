@@ -71,7 +71,7 @@ flake-parts. The kit does not force its own nixpkgs on a consumer.
 | `nix flake check` | `toolchain-complete`, `treefmt`, and one `files:<path>` check per generated file |
 
 Each generated file (`LICENSE`, `.envrc`, `.editorconfig`, the devcontainer, the
-Dependabot config and the community files) is switched by its own option: see
+Dependabot config, `.claude/settings.json` and the community files) is switched by its own option: see
 [docs/reference/generated-files.md](docs/reference/generated-files.md).
 The Dependabot config is on by default. Set its options **before** `write-files`; a repository
 without the module can render the same file with `repo-kit.lib.dependabot`. Flake inputs are

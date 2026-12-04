@@ -27,6 +27,8 @@
         # .github/dependabot.yml is on by default; add ecosystems or directories through
         # repoKit.dependabot's other options BEFORE `nix run .#write-files`.
         gitignore.enable = true;
+        # .claude/settings.json with the fleet's attribution block; add keys via claude.settings.
+        claude.enable = true;
       };
 
       perSystem =

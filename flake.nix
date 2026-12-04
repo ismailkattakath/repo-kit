@@ -68,6 +68,8 @@
           # alone would match nothing and the template's pins would only move by hand.
           dependabot.githubActions.directories = kitActionDirs;
           gitignore.enable = true;
+          # .claude/settings.json: no AI attribution on commits or PRs (fleet audit A1).
+          claude.enable = true;
         };
 
         perSystem =
