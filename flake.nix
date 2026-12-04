@@ -45,6 +45,8 @@
           # The same Dependabot generator the module uses, for a repo that renders its own
           # file without importing the module (kattakath/nix-config). See lib/dependabot.nix.
           lib.dependabot = import ./lib/dependabot.nix { inherit (inputs.nixpkgs) lib; };
+          # The systems list the module defaults to, for a consumer's outer `let`.
+          lib.systems = import ./lib/systems.nix;
           templates.default = {
             path = ./template;
             description = "A repository in the fleet's shape (repo-kit)";

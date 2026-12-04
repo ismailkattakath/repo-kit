@@ -295,11 +295,7 @@ in
   );
 
   config = {
-    systems = lib.mkDefault [
-      "aarch64-darwin"
-      "aarch64-linux"
-      "x86_64-linux"
-    ];
+    systems = lib.mkDefault (import ../lib/systems.nix);
 
     perSystem =
       { config, pkgs, ... }:
