@@ -66,7 +66,7 @@ flake-parts. The kit does not force its own nixpkgs on a consumer.
 | Command | What it does |
 |---|---|
 | `nix develop` | enter the dev shell built from `repoKit.devPackages` |
-| `nix fmt` | format the repository (treefmt; nixfmt on by default) |
+| `nix fmt` | format the repository (treefmt; nixfmt, deadnix and statix on by default) |
 | `nix run .#write-files` | write every generated file to its path |
 | `nix flake check` | `toolchain-complete`, `treefmt`, and one `files:<path>` check per generated file |
 
