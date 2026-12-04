@@ -25,7 +25,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a # v3.24.3
+      # Upstream Nix, the same action and pin as kattakath/nix-config's nix-setup action
+      # (the fleet runs upstream Nix since 2026-11-27, nix-config ADR-018). Dependabot moves it.
+      - uses: cachix/install-nix-action@bb0495a1086c46893eee56f32fd192dfe4a15bb9 # v32.0.0
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
       - name: init, write-files, flake check
         run: |
           set -euo pipefail
