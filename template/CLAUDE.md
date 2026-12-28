@@ -15,5 +15,7 @@ cannot learn from the code. README.md says what the repository is.
 
 ## Conventions
 
+- `.claude/rules/` files carry only this repository's delta plus a pointer to the global rule
+  they refine (`.claude/rules/repo-rules.md`).
 - Commits and PRs carry no AI attribution (.claude/settings.json sets it; CI's no-ai-trailer
   step enforces it).
