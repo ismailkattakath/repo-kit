@@ -160,6 +160,7 @@
                       pins = import ./lib/shared-pins.nix;
                       maxBehind = 1;
                       claudeMdMaxBytes = 100;
+                      fleetOwners = [ "kattakath" ];
                       jobs = [
                         "gitleaks"
                         "no-ai-trailer"
@@ -206,6 +207,26 @@
                   echo "one behind passes"
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@0000000000000000000000000000000000000000 # v9.0.0/' $ci; check f >/dev/null
                   echo "newer than the kit passes"
+
+                  # The bug the pipefail lint guards, measured: grep -q matches, exits, `yes` gets
+                  # SIGPIPE, and pipefail turns the match into a failure.
+                  if yes | grep -q y; then echo "expected SIGPIPE under pipefail" >&2; exit 1; fi # pipefail-ok
+                  echo "measured: a matching pipe into grep -q fails under pipefail"
+                  pipe="seq 1 9 | gr""ep -q 5"  # split, so this file never matches its own lint
+                  fixture; printf '{ x = "%s"; }\n' "$pipe" > f/x.nix; expect_fail pipefail-nix "under pipefail"
+                  fixture; printf 'on: push\njobs:\n  a:\n    steps:\n      - shell: bash\n        run: %s\n' "$pipe" > f/.github/workflows/x.yml
+                  expect_fail pipefail-workflow "x.yml:6"
+                  fixture; printf '#!/usr/bin/env bash\nset -euo pipefail\n%s\n' "$pipe" > f/s.sh; expect_fail pipefail-script "s.sh:3"
+                  fixture; printf '#!/bin/sh\n%s\n' "$pipe" > f/s.sh; check f >/dev/null
+                  echo "a script without pipefail passes"
+                  fixture; printf '{ x = "%s # pipefail-ok"; y = "%s"; }\n' "$pipe" "a || gr""ep -q b c" > f/x.nix; check f >/dev/null
+                  echo "a marked line and an || passes"
+                  lock() {  # $1 the duplicate node's owner
+                    printf '{"nodes":{"kattakath-skills":{"locked":{"owner":"kattakath"}},"kattakath-skills_2":{"locked":{"owner":"%s"}},"nixpkgs":{"locked":{"owner":"NixOS"}},"nixpkgs_2":{"locked":{"owner":"NixOS"}}},"root":"root","version":7}\n' "$1" > f/flake.lock
+                  }
+                  fixture; lock kattakath; expect_fail duplicate-lock-node "kattakath-skills_2"
+                  fixture; lock someone-else; check f >/dev/null
+                  echo "a non-fleet _2 node (nixpkgs_2, a third party) passes"
                   touch "$out"
                 '';
             };

@@ -6,7 +6,10 @@
 #   - the shared CI jobs: gitleaks, no-ai-trailer, arm-dependabot, update-flake-lock (with a
 #     heartbeat-slug) and status-labels, each a `uses:` of the kattakath/.github reusable;
 #   - every kattakath/.github pin is `@<sha> # vX.Y.Z` and within sharedPinMaxBehind releases
-#     of lib/shared-pins.nix's head (a newer tag than the head passes).
+#     of lib/shared-pins.nix's head (a newer tag than the head passes);
+#   - no `| grep -q` in a shell context under pipefail (.nix builders, bash workflows, scripts
+#     that set it): a match reads as a miss when the producer gets SIGPIPE;
+#   - no fleet input locked twice in flake.lock (`<input>_N` for an owner in fleetOwners).
 # Opt-in (operator, 2026-12-28): consumers track repo-kit main, so a default-on check would turn
 # each consumer's next lock bump red before it is fixed. The template turns it on.
 {
@@ -43,6 +46,14 @@ in
       default = 40000;
       description = "CLAUDE.md size ceiling in bytes (the 40000 B context-lint ceiling kattakath/nix-config gates its own CLAUDE.md at), or null for none.";
     };
+    fleetOwners = mkOption {
+      type = types.listOf types.str;
+      default = [
+        "kattakath"
+        "ismailkattakath"
+      ];
+      description = "GitHub owners whose flake inputs must appear once in flake.lock: a `<input>_N` node for one of them means a missing `follows` gave the repository two revs of a fleet input.";
+    };
     jobs = mkOption {
       type = types.listOf (types.enum jobNames);
       default = jobNames;
@@ -60,7 +71,7 @@ in
               builtins.toJSON {
                 pins = import ../lib/shared-pins.nix;
                 maxBehind = cfg.sharedPinMaxBehind;
-                inherit (cfg) claudeMdMaxBytes jobs;
+                inherit (cfg) claudeMdMaxBytes jobs fleetOwners;
               }
             );
           in

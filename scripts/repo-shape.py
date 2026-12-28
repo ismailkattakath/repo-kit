@@ -10,6 +10,8 @@ Config keys:
   pinsOnly      true: check only the pins (shared-pins-current)
   claudeMdMaxBytes  CLAUDE.md size ceiling, or null for none
   jobs          the shared CI jobs required, by name (see JOBS)
+  fleetOwners   GitHub owners whose flake inputs must be locked once (no `<input>_N` node)
+Also, always: no `| grep -q` in a shell context that runs under pipefail (GREP_Q).
 """
 
 import json
@@ -114,6 +116,60 @@ def check_files(src, cfg, errors):
         errors.append("LICENSE missing or empty at the repository root (repoKit.license)")
 
 
+# `producer | grep -q PATTERN` under pipefail: grep exits at the first match, the producer's next
+# write gets SIGPIPE (exit 141), and pipefail makes the whole pipeline fail, so a MATCH reads as a
+# miss (a false negative that flips with output size and timing). `grep -c . >/dev/null`, or
+# `grep -q PATTERN <<<"$(producer)"`, reads all input and fails closed.
+GREP_Q = re.compile(r"(?<!\|)\|(?!\|)\s*grep\b[^|;&)]*?\s(-[A-Za-z]*q[A-Za-z]*|--quiet|--silent)\b")
+SHELL_SUFFIXES = (".sh", ".bash")
+SKIP_DIRS = {".git", ".direnv", "node_modules", "result"}
+
+
+def pipefail_on(path, text):
+    """Is this file's shell run under pipefail?"""
+    if path.suffix == ".nix":
+        return True  # stdenv's setup.sh and writeShellApplication both `set -o pipefail`
+    if path.suffix in (".yml", ".yaml") and ".github" in path.parts:
+        # `shell: bash` runs `bash --noprofile --norc -eo pipefail {0}` (GitHub Actions docs)
+        return "pipefail" in text or re.search(r"^\s*(?:-\s*)?shell:\s*bash\s*$", text, re.M) is not None
+    if path.suffix in SHELL_SUFFIXES or text.startswith("#!") and "bash" in text.split("\n", 1)[0]:
+        return "pipefail" in text
+    return False
+
+
+def check_pipefail_grep(src, errors):
+    for p in sorted(src.rglob("*")):
+        if not p.is_file() or SKIP_DIRS & set(p.relative_to(src).parts):
+            continue
+        if p.suffix not in (".nix", ".yml", ".yaml", *SHELL_SUFFIXES) and p.suffix:
+            continue
+        try:
+            text = p.read_text()
+        except (UnicodeDecodeError, OSError):
+            continue
+        if not pipefail_on(p, text):
+            continue
+        for n, line in enumerate(text.splitlines(), 1):
+            if line.lstrip().startswith("#") or "pipefail-ok" in line:
+                continue
+            if GREP_Q.search(line):
+                errors.append(f"{p.relative_to(src)}:{n}: `| grep -q` under pipefail reads a match as a miss (SIGPIPE to the producer); use `grep -c . >/dev/null`, `grep -q ... <<<\"$(...)\"`, or mark a deliberate case `# pipefail-ok`")
+
+
+def check_lock(src, cfg, errors):
+    """A fleet input locked twice (`<input>_N`): a missing `follows` gives the repo two revs of it."""
+    lock = src / "flake.lock"
+    if not lock.is_file():
+        return
+    nodes = json.loads(lock.read_text()).get("nodes", {})
+    owners = {o.lower() for o in cfg.get("fleetOwners", [])}
+    for name, node in sorted(nodes.items()):
+        m = re.fullmatch(r"(.+)_(\d+)", name)
+        owner = str(node.get("locked", {}).get("owner", "")).lower()
+        if m and m.group(1) in nodes and owner in owners:
+            errors.append(f"flake.lock: fleet input `{m.group(1)}` is locked twice (`{name}`, {owner}); add a `follows` so the repository has one rev of it")
+
+
 def main():
     cfg = json.loads(pathlib.Path(sys.argv[1]).read_text())
     src = pathlib.Path(sys.argv[2])
@@ -122,6 +178,8 @@ def main():
     if not cfg.get("pinsOnly"):
         check_files(src, cfg, errors)
         check_jobs(src, cfg, errors)
+        check_pipefail_grep(src, errors)
+        check_lock(src, cfg, errors)
     for e in errors:
         print(f"repo-shape: {e}", file=sys.stderr)
     if errors:
