@@ -11,7 +11,8 @@ Config keys:
   claudeMdMaxBytes  CLAUDE.md size ceiling, or null for none
   jobs          the shared CI jobs required, by name (see JOBS)
   fleetOwners   GitHub owners whose flake inputs must be locked once (no `<input>_N` node)
-Also, always: no `| grep -q` in a shell context that runs under pipefail (GREP_Q).
+Also, always: no early-closing reader (`| grep -q/-l/-m`, `| head`, `| sed …q`) in a shell
+context that runs under pipefail (READERS).
 """
 
 import json
@@ -116,11 +117,24 @@ def check_files(src, cfg, errors):
         errors.append("LICENSE missing or empty at the repository root (repoKit.license)")
 
 
-# `producer | grep -q PATTERN` under pipefail: grep exits at the first match, the producer's next
-# write gets SIGPIPE (exit 141), and pipefail makes the whole pipeline fail, so a MATCH reads as a
-# miss (a false negative that flips with output size and timing). `grep -c . >/dev/null`, or
-# `grep -q PATTERN <<<"$(producer)"`, reads all input and fails closed.
-GREP_Q = re.compile(r"(?<!\|)\|(?!\|)\s*grep\b[^|;&)]*?\s(-[A-Za-z]*q[A-Za-z]*|--quiet|--silent)\b")
+# An early-closing reader after a pipe, under pipefail: the reader exits once it has what it needs,
+# the producer's next write gets SIGPIPE (exit 141; EPIPE and exit 1 in a Nix builder, which ignores
+# SIGPIPE), and pipefail fails the whole pipeline, so a MATCH reads as a miss. It flips with output
+# size and timing. Measured (GNU grep 3.12, coreutils, sed; Darwin and aarch64-linux): each reader
+# below fails `yes | <reader>`. `grep -c` and a plain `grep` read to the end and pass.
+# Out of scope, measured: `grep PAT >/dev/null` did NOT exit early on either platform (rc 124 under
+# `timeout 5` = it read on), so it is not flagged; `awk '... exit'` is not covered (rare in the fleet).
+# `grep -l` closes early when it writes its file name, and reads on with stdout on /dev/null: it is
+# flagged either way (a redirect may change), the same fail-closed choice as for the rest.
+# Fix: read everything (`grep -c PAT >/dev/null`), or capture first (`grep -q PAT <<<"$(producer)"`).
+PIPE = r"(?<!\|)\|(?!\|)\s*"
+READERS = {
+    "grep -q": re.compile(PIPE + r"grep\b[^|;&)]*?\s(-[A-Za-z]*q[A-Za-z]*|--quiet|--silent)\b"),
+    "grep -l": re.compile(PIPE + r"grep\b[^|;&)]*?\s(-[A-Za-z]*l[A-Za-z]*|--files-with-matches)\b"),
+    "grep -m": re.compile(PIPE + r"grep\b[^|;&)]*?\s(-[A-Za-z]*m\s*\d+|--max-count)"),
+    "head": re.compile(PIPE + r"head\b"),
+    "sed q": re.compile(PIPE + r"sed\b[^|;&)]*?(\d+q\b|;\s*q\b)"),
+}
 SHELL_SUFFIXES = (".sh", ".bash")
 SKIP_DIRS = {".git", ".direnv", "node_modules", "result"}
 
@@ -152,8 +166,9 @@ def check_pipefail_grep(src, errors):
         for n, line in enumerate(text.splitlines(), 1):
             if line.lstrip().startswith("#") or "pipefail-ok" in line:
                 continue
-            if GREP_Q.search(line):
-                errors.append(f"{p.relative_to(src)}:{n}: `| grep -q` under pipefail reads a match as a miss (SIGPIPE to the producer); use `grep -c . >/dev/null`, `grep -q ... <<<\"$(...)\"`, or mark a deliberate case `# pipefail-ok`")
+            hit = next((name for name, rx in READERS.items() if rx.search(line)), None)
+            if hit:
+                errors.append(f"{p.relative_to(src)}:{n}: `| {hit}` under pipefail reads a match as a miss (the producer gets SIGPIPE when the reader closes early); read all input (`grep -c ... >/dev/null`), capture first (`... <<<\"$(...)\"`), or mark a deliberate case `# pipefail-ok`")
 
 
 def check_lock(src, cfg, errors):

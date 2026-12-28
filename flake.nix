@@ -210,9 +210,22 @@
 
                   # The bug the pipefail lint guards, measured: grep -q matches, exits, `yes` gets
                   # SIGPIPE, and pipefail turns the match into a failure.
+                  # Each reader the lint flags, measured here (a Nix builder ignores SIGPIPE, so `yes`
+                  # dies of EPIPE with exit 1 instead of 141: the false negative is the same).
                   if yes | grep -q y; then echo "expected SIGPIPE under pipefail" >&2; exit 1; fi # pipefail-ok
-                  echo "measured: a matching pipe into grep -q fails under pipefail"
+                  # grep -l to a file (to /dev/null, GNU grep 3.12 reads on: measured, rc 124 under timeout)
+                  if yes | grep -l y > l.out; then echo "grep -l: expected SIGPIPE" >&2; exit 1; fi # pipefail-ok
+                  if yes | grep -m1 y >/dev/null; then echo "grep -m: expected SIGPIPE" >&2; exit 1; fi # pipefail-ok
+                  if yes | head -1 >/dev/null; then echo "head: expected SIGPIPE" >&2; exit 1; fi # pipefail-ok
+                  if yes | sed 1q >/dev/null; then echo "sed q: expected SIGPIPE" >&2; exit 1; fi # pipefail-ok
+                  seq 1 100000 | grep -c 5 >/dev/null # a reader that reads to the end passes
+                  echo "measured: grep -q, -l, -m, head and sed q fail a matching pipe under pipefail; grep -c passes"
                   pipe="seq 1 9 | gr""ep -q 5"  # split, so this file never matches its own lint
+                  for r in "gr""ep -l 5" "gr""ep -m 1 5" "gr""ep -m1 5" "he""ad -n 1" "he""ad -1" "s""ed -n '1p;q'" "s""ed 1q"; do
+                    fixture; printf '{ x = "seq 1 9 | %s"; }\n' "$r" > f/x.nix; expect_fail "reader: $r" "under pipefail"
+                  done
+                  fixture; printf '{ x = "seq 1 9 | %s"; }\n' "gr""ep -c 5" > f/x.nix; check f >/dev/null
+                  echo "grep -c (reads to the end) passes"
                   fixture; printf '{ x = "%s"; }\n' "$pipe" > f/x.nix; expect_fail pipefail-nix "under pipefail"
                   fixture; printf 'on: push\njobs:\n  a:\n    steps:\n      - shell: bash\n        run: %s\n' "$pipe" > f/.github/workflows/x.yml
                   expect_fail pipefail-workflow "x.yml:6"
