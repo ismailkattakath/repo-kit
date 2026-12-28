@@ -23,9 +23,16 @@ permissions:
 jobs:
   lockfile:
     if: ${{ vars.CI_BOT_CLIENT_ID != '' }}
-    uses: kattakath/.github/.github/workflows/update-flake-lock.yml@c3ee8525c92805251696f4c38c774cc3fc73054e # v1.2.1
+    uses: kattakath/.github/.github/workflows/update-flake-lock.yml@840fc2eb3b0fd704ce0ed50a8ff8a7643dafff3a # v1.2.3
     with:
       client-id: ${{ vars.CI_BOT_CLIENT_ID }}
       # inputs-exclude: "some-input" # root inputs held back (bumped by hand)
+      # Dead man's switch (healthchecks.io; nix-config's fleet.heartbeats registry), so a
+      # weekly bump that silently stops is noticed. The slug is <repo>-update-flake-lock, the
+      # convention nix-config's own caller uses. A scheduled run pings it only while the
+      # HC_PING_KEY secret is set; without it the reusable skips the ping with a notice.
+      # Register the slug before setting the key: the ping is `curl -f`, so an unknown slug fails.
+      heartbeat-slug: repo-kit-update-flake-lock
     secrets:
       app-private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
+      hc-ping-key: ${{ secrets.HC_PING_KEY }}
