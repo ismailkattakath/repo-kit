@@ -29,6 +29,9 @@
         gitignore.enable = true;
         # .claude/settings.json with the fleet's attribution block; add keys via claude.settings.
         claude.enable = true;
+        # The repo-shape check: CLAUDE.md, the attribution block, LICENSE, the shared CI jobs
+        # in .github/workflows, and kattakath/.github pins no more than one release behind.
+        shape.enable = true;
       };
 
       perSystem =

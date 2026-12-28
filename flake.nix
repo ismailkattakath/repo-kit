@@ -73,6 +73,9 @@
           gitignore.enable = true;
           # .claude/settings.json: no AI attribution on commits or PRs (fleet audit A1).
           claude.enable = true;
+          # The kit passes its own repo-shape check (CLAUDE.md, attribution, LICENSE, the
+          # shared CI jobs, current kattakath/.github pins).
+          shape.enable = true;
         };
 
         perSystem =
@@ -128,6 +131,83 @@
                   }
                   echo "unlisted action reported; shared-key override rejected; cooldown added; module == lib" > "$out"
                 '';
+
+              # Every kattakath/.github pin in THIS repository, template included, equals the head
+              # of lib/shared-pins.nix: the one place "current" is recorded. A Dependabot bump to a
+              # newer release stays red here until that release is added to the list.
+              shared-pins-current =
+                let
+                  cfg = pkgs.writeText "pins-current.json" (
+                    builtins.toJSON {
+                      pins = import ./lib/shared-pins.nix;
+                      maxBehind = 0;
+                      exact = true;
+                      pinsOnly = true;
+                    }
+                  );
+                in
+                pkgs.runCommandLocal "shared-pins-current" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+                  python3 -I ${./scripts/repo-shape.py} ${cfg} ${self'} > "$out"
+                  python3 -I ${./scripts/repo-shape.py} ${cfg} ${./template} >> "$out"
+                '';
+
+              # The repo-shape check fails on each thing it asserts: a passing fixture, then one
+              # mutation per assertion, each required to fail with its own message.
+              repo-shape-cases =
+                let
+                  cfg = pkgs.writeText "shape-cases.json" (
+                    builtins.toJSON {
+                      pins = import ./lib/shared-pins.nix;
+                      maxBehind = 1;
+                      claudeMdMaxBytes = 100;
+                      jobs = [
+                        "gitleaks"
+                        "no-ai-trailer"
+                        "arm-dependabot"
+                        "update-flake-lock"
+                        "status-labels"
+                      ];
+                    }
+                  );
+                in
+                pkgs.runCommandLocal "repo-shape-cases" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+                  set -euo pipefail
+                  check() { python3 -I ${./scripts/repo-shape.py} ${cfg} "$1"; }
+                  fixture() {
+                    rm -rf f; mkdir -p f/.claude f/.github
+                    cp -R ${./template/.github/workflows} f/.github/workflows
+                    chmod -R u+w f
+                    echo "# CLAUDE.md" > f/CLAUDE.md
+                    echo "MIT" > f/LICENSE
+                    echo '{"attribution":{"commit":"","pr":"","sessionUrl":false}}' > f/.claude/settings.json
+                  }
+                  expect_fail() {  # $1 case name, $2 message substring; the mutation already applied to f
+                    if check f 2>err; then echo "case '$1' passed but must fail" >&2; exit 1; fi
+                    grep -qF -- "$2" err || { echo "case '$1' failed without '$2':" >&2; cat err >&2; exit 1; }
+                    echo "fails as it must: $1"
+                  }
+                  ci=f/.github/workflows/ci.yml
+                  fixture; check f
+                  fixture; rm f/CLAUDE.md; expect_fail no-claude-md "CLAUDE.md missing"
+                  fixture; head -c 200 /dev/zero | tr '\0' x > f/CLAUDE.md; expect_fail claude-md-budget "over the 100 B budget"
+                  fixture; rm f/.claude/settings.json; expect_fail no-settings ".claude/settings.json missing"
+                  fixture; echo '{"attribution":{"commit":""}}' > f/.claude/settings.json; expect_fail attribution "attribution is"
+                  fixture; rm f/LICENSE; expect_fail no-license "LICENSE missing"
+                  fixture; sed -i '/gitleaks.yml@/d' $ci; expect_fail no-gitleaks "calls gitleaks"
+                  fixture; sed -i '/no-ai-trailer@/d' $ci; expect_fail no-trailer "calls no-ai-trailer"
+                  fixture; rm f/.github/workflows/arm-dependabot.yml; expect_fail no-arm "calls arm-dependabot"
+                  fixture; rm f/.github/workflows/status-labels.yml; expect_fail no-labels "calls status-labels"
+                  fixture; rm f/.github/workflows/update-flake-lock.yml; expect_fail no-lock-bump "calls update-flake-lock"
+                  fixture; sed -i '/heartbeat-slug:/d' f/.github/workflows/update-flake-lock.yml; expect_fail no-heartbeat "no heartbeat-slug"
+                  fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@a902bd23874fac263d47e9dd2f70c96dd945ea61 # v1.2.0/' $ci; expect_fail two-behind "is stale"
+                  fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@main/' $ci; expect_fail floating "must be"
+                  fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@c3ee8525c92805251696f4c38c774cc3fc73054e # v1.2.3/' $ci; expect_fail lying-comment "names"
+                  fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@4cc50a31fb54f0a73da2358e90730d3310450446 # v1.2.2/' $ci; check f >/dev/null
+                  echo "one behind passes"
+                  fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@0000000000000000000000000000000000000000 # v9.0.0/' $ci; check f >/dev/null
+                  echo "newer than the kit passes"
+                  touch "$out"
+                '';
             };
 
             # `nix run github:ismailkattakath/repo-kit#init -- NAME YEAR HOLDER DESCRIPTION`:
@@ -141,6 +221,9 @@
               text = ''
                 [ $# -eq 4 ] || { echo "usage: init NAME YEAR HOLDER DESCRIPTION" >&2; exit 2; }
                 [ -e flake.nix ] && { echo "error: ./flake.nix exists; run init in an empty repository" >&2; exit 1; }
+                # Validate BEFORE copying: a bad argument must not leave a half-made repository
+                # that a re-run then refuses ("./flake.nix exists").
+                python3 -I ${./scripts/fill-template.py} --check "$@"
                 cp -R ${./template}/. .
                 chmod -R u+w .
                 python3 -I ${./scripts/fill-template.py} flake.nix "$@"

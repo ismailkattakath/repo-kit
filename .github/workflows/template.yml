@@ -50,6 +50,8 @@ jobs:
           cd "$(mktemp -d)"
           git init -q -b main
           nix run "$GITHUB_WORKSPACE#init" -- template-probe 2026 "CI" "Template probe"
+          if grep -rn '@NAME@\|@DESCRIPTION@' .; then echo "::error::init left a placeholder unfilled"; exit 1; fi
+          grep -q 'heartbeat-slug: "template-probe-update-flake-lock"' .github/workflows/update-flake-lock.yml || { echo "::error::init did not write the heartbeat slug"; exit 1; }
           git add -A
           if nix flake check --override-input repo-kit "$kit" >/dev/null 2>&1; then
             echo "::error::drift checks passed before write-files"; exit 1

@@ -1,0 +1,49 @@
+name: release
+
+# Tags v<VERSION> after ci passes on a push to main, so consumers can pin repo-kit's action by
+# `@<sha> # vX.Y.Z` and Dependabot moves that pin release to release. Without a version tag
+# Dependabot never bumps a SHA pin (dependabot-core github_actions update_checker.rb,
+# `latest_commit_sha`: `return unless latest_tag`), which is why the fleet's no-ai-trailer
+# pins sat at `# 2026-12-04`.
+#
+# The same job as kattakath/.github's release.yml (version in a file, tag once, skip a version
+# that already has its tag). A copy, not a call: that file is not a reusable (no workflow_call).
+# Bump VERSION in the commit that changes what consumers get.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Release VERSION at the commit ci passed, unless it is already tagged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          ver=$(gh api "repos/$GH_REPO/contents/VERSION?ref=$SHA" --jq .content | base64 -d | tr -d '[:space:]')
+          [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::VERSION at $SHA is not X.Y.Z: '$ver'"; exit 1; }
+          tag="v$ver"
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "$tag already exists; nothing to release"
+            exit 0
+          fi
+          gh release create "$tag" --target "$SHA" --title "$tag" --generate-notes
+          echo "released $tag at $SHA"
