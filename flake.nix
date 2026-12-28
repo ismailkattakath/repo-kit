@@ -36,6 +36,7 @@
       { flake-parts-lib, ... }:
       let
         kit = flake-parts-lib.importApply ./modules/kit.nix { inherit inputs; };
+        namesGate = import ./lib/names-gate.nix { inherit (inputs.nixpkgs) lib; };
         # Beyond "/": the template's workflows (see repoKit.dependabot below).
         kitActionDirs = [
           "/actions/no-ai-trailer"
@@ -52,6 +53,12 @@
           lib.dependabot = import ./lib/dependabot.nix { inherit (inputs.nixpkgs) lib; };
           # The systems list the module defaults to, for a consumer's outer `let`.
           lib.systems = import ./lib/systems.nix;
+          # Fleet twins with one home here (d3b-13, d3b-14): the public-tree names gate, the
+          # Keychain-by-name secret loader, and the committed CLI reference drift check.
+          lib.adultVocab = namesGate.adultVocab;
+          lib.namesGate = namesGate.namesGate;
+          lib.secretExec = import ./lib/secret-exec.nix { inherit (inputs.nixpkgs) lib; };
+          lib.cliSpecDrift = import ./lib/cli-spec-drift.nix { };
           templates.default = {
             path = ./template;
             description = "A repository in the fleet's shape (repo-kit)";
@@ -76,6 +83,8 @@
           # The kit passes its own repo-shape check (CLAUDE.md, attribution, LICENSE, the
           # shared CI jobs, current kattakath/.github pins).
           shape.enable = true;
+          # repo-kit is public: its own source passes the names gate it now owns.
+          namesGate.enable = true;
         };
 
         perSystem =
@@ -149,6 +158,108 @@
                 pkgs.runCommandLocal "shared-pins-current" { nativeBuildInputs = [ pkgs.python3 ]; } ''
                   python3 -I ${./scripts/repo-shape.py} ${cfg} ${self'} > "$out"
                   python3 -I ${./scripts/repo-shape.py} ${cfg} ${./template} >> "$out"
+                '';
+
+              # The routed twins (lib.namesGate, lib.secretExec, lib.cliSpecDrift), each proved to
+              # pass on a good fixture and fail on each bad one. A failing derivation cannot be
+              # asserted from inside another build, so each gate's buildCommand runs here directly.
+              lib-twins-cases =
+                let
+                  gate = args: (self'.lib.namesGate ({ inherit pkgs; } // args)).buildCommand;
+                  w = name: text: pkgs.writeTextDir "t/${name}" text;
+                  clean = w "a.txt" "hello\n";
+                  vocab = w "a.txt" ("an " + "ero" + "tic word\n");
+                  named = w "a.txt" "see acme-widgets here\n";
+                  sx = self'.lib.secretExec {
+                    secretItems.TOKEN = "svc:example:token";
+                    hint = "the test";
+                  };
+                  doc = pkgs.writeText "cli.md" "# cli\n";
+                  # A CLI whose `cli spec --format md --check FILE` compares FILE with the doc above;
+                  # `liar` passes every --check, so the check's own self-test must catch it.
+                  fakeCli =
+                    name: body:
+                    pkgs.writeShellScript name ''
+                      [ "$1 $2 $3 $4 $5" = "cli spec --format md --check" ] || exit 64
+                      ${body}
+                    '';
+                  honest = fakeCli "honest" ''cmp -s "$6" ${doc}'';
+                  liar = fakeCli "liar" "exit 0";
+                  drift =
+                    cli: d:
+                    (self'.lib.cliSpecDrift {
+                      inherit pkgs cli;
+                      doc = d;
+                      regenerate = "fake cli spec --format md > cli.md";
+                    }).buildCommand;
+                  cmds = {
+                    gate-clean = gate { src = clean; };
+                    gate-vocab = gate { src = vocab; };
+                    gate-named = gate {
+                      src = named;
+                      privateNames = "acme-widgets";
+                      planted = [ "acme-widgets" ];
+                    };
+                    gate-planted-miss = gate {
+                      src = clean;
+                      privateNames = "acme-widgets";
+                      planted = [ "nothing-alike" ];
+                    };
+                    drift-ok = drift "${honest} " doc;
+                    drift-stale = drift "${honest} " (pkgs.writeText "cli.md" "# old\n");
+                    drift-liar = drift "${liar} " doc;
+                  };
+                  scripts = pkgs.linkFarm "twin-cmds" (
+                    lib.mapAttrsToList (n: c: {
+                      name = n;
+                      path = pkgs.writeText n c;
+                    }) cmds
+                  );
+                in
+                pkgs.runCommandLocal "lib-twins-cases" { nativeBuildInputs = [ pkgs.gnugrep ]; } ''
+                  set -uo pipefail
+                  run() { (cd "$(mktemp -d)"; export out="$PWD/out"; bash -e ${scripts}/$1) 2>err; }
+                  ok() { run "$1" || { echo "case $1 failed but must pass:" >&2; cat err >&2; exit 1; }; echo "passes: $1"; }
+                  bad() {
+                    if run "$1"; then echo "case $1 passed but must fail" >&2; exit 1; fi
+                    grep -qF -- "$2" err || { echo "case $1 failed without '$2':" >&2; cat err >&2; exit 1; }
+                    echo "fails as it must: $1"
+                  }
+                  ok gate-clean
+                  bad gate-vocab "adult-domain vocabulary"
+                  bad gate-named "a private consumer is named"
+                  bad gate-planted-miss "a planted name was not found"
+                  ok drift-ok
+                  bad drift-stale "regenerate it with"
+                  bad drift-liar "a drifted copy passed --check"
+
+                  # lib.secretExec, with a stub `secret` that prints what it was asked to read.
+                  mkdir bin; printf '#!/bin/sh\necho "secret $*"\n' > bin/secret; chmod +x bin/secret
+                  cat > sx.sh <<'EOF'
+                  say() { echo "test: $*" >&2; }
+                  ${sx}
+                  secret_exec_run /bin/tool TOKEN OTHER
+                  printf '%s\n' "''${run[*]}"
+                  EOF
+                  bash=${pkgs.bash}/bin/bash
+                  env -i PATH="$PWD/bin" OTHER=1 $bash sx.sh > got 2>err
+                  grep -qxF "secret exec TOKEN=svc:example:token -- /bin/tool" got || { echo "secretItems: wrong run: $(cat got err)" >&2; exit 1; }
+                  echo "passes: secretItems item read through secret exec; a set name is used as is"
+                  env -i PATH="$PWD/bin" OTHER=1 TOKEN_ITEM=svc:override $bash sx.sh > got 2>err
+                  grep -qxF "secret exec TOKEN=svc:override -- /bin/tool" got || { echo "TOKEN_ITEM did not override: $(cat got err)" >&2; exit 1; }
+                  echo "passes: <NAME>_ITEM overrides secretItems"
+                  env -i PATH="$PWD/bin" OTHER=1 TOKEN=already $bash sx.sh > got 2>err
+                  grep -qxF "/bin/tool" got || { echo "a set TOKEN was re-read: $(cat got err)" >&2; exit 1; }
+                  echo "passes: everything already set runs the tool bare"
+                  rc=0; env -i PATH="$PWD/bin" $bash sx.sh > got 2>err || rc=$?
+                  [ "$rc" = 2 ] && grep -qF "OTHER is needed and has no Keychain item: set OTHER_ITEM, or pass secretItems.OTHER to the test" err \
+                    || { echo "an unmapped name gave rc=$rc: $(cat err)" >&2; exit 1; }
+                  echo "fails as it must: a needed name with no item (exit 2)"
+                  rc=0; env -i PATH=/nonexistent OTHER=1 $bash sx.sh > got 2>err || rc=$?
+                  [ "$rc" = 2 ] && grep -qF "is not on PATH, so TOKEN cannot be read" err \
+                    || { echo "no secret on PATH gave rc=$rc: $(cat err)" >&2; exit 1; }
+                  echo "fails as it must: no \`secret\` on PATH (exit 2)"
+                  touch "$out"
                 '';
 
               # The repo-shape check fails on each thing it asserts: a passing fixture, then one

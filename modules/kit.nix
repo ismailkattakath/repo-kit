@@ -151,6 +151,7 @@ in
     localFlake.inputs.treefmt-nix.flakeModule
     (localFlake.inputs.files + "/flake-module.nix")
     ./shape.nix
+    ./names-gate.nix
   ];
 
   options.repoKit = {
