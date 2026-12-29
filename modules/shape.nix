@@ -60,10 +60,8 @@ in
     };
     fleetOwners = mkOption {
       type = types.listOf types.str;
-      default = [
-        "kattakath"
-        "ismailkattakath"
-      ];
+      default = import ../lib/fleet-owners.nix;
+      defaultText = lib.literalExpression "import repo-kit/lib/fleet-owners.nix";
       description = "GitHub owners whose flake inputs must appear once in flake.lock: a `<input>_N` node for one of them means a missing `follows` gave the repository two revs of a fleet input.";
     };
     jobs = mkOption {

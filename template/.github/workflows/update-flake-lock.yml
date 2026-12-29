@@ -34,6 +34,10 @@ jobs:
       # the HC_PING_KEY secret is set; without it the reusable skips the ping with a notice.
       # Register the slug before setting the key: the ping is `curl -f`, so an unknown slug fails.
       heartbeat-slug: "@NAME@-update-flake-lock"
+      # Re-render the kit's generated files on the bump branch, so a repo-kit release that
+      # changes one (dependabot.yml, say) lands in the same PR instead of failing its drift check.
+      pre-land-run: nix run .#write-files
+      pre-land-commit-msg: "write-files: follow the bumped repo-kit"
     secrets:
       app-private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
       hc-ping-key: ${{ secrets.HC_PING_KEY }}
