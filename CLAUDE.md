@@ -7,7 +7,8 @@ here reach every consumer on its next lock bump, so treat each default as a flee
 ## Layout
 
 - `modules/kit.nix`: the options and the generated files; `modules/shape.nix`: the
-  `repo-shape` check. `lib/`: the Dependabot generator, systems, the shared-pin list.
+  `repo-shape` check. `lib/`: what consumers call is in
+  `docs/reference/lib.md`; `lib/shared-pins.nix` is the kit's own release list (below).
 - `template/`: what `nix run .#init` copies into a new repository. The `template` workflow
   instantiates it and runs its flake check.
 - `docs/reference/generated-files.md`: every generated file and its option.
