@@ -1,0 +1,83 @@
+name: shared-pins-sync
+
+# Writes lib/shared-pins.nix's new {tag, rev, date} entries onto each open Dependabot PR that
+# bumps a kattakath/.github pin, from the Releases API (scripts/shared-pins-sync.py --write),
+# so no person copies a release's sha or publishedAt by hand. Until it lands, that PR's
+# shared-pins-current check is red; the pushed commit re-runs ci, and arm-dependabot.yml's
+# armed auto-merge then merges it.
+#
+# A schedule, not `pull_request`: a Dependabot-triggered run gets no Actions secrets (GitHub
+# docs, "Using secrets in a workflow"), so the CI App key is unreachable there, and a push
+# made with GITHUB_TOKEN starts no ci run on the PR. Same reason as arm-dependabot.yml.
+# The script comes from main's checkout, never from the PR branch; it only reads and
+# rewrites lib/shared-pins.nix there.
+on:
+  schedule:
+    - cron: "11 */6 * * *" # 30 min before arm-dependabot (41 */6), off the hour
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Print what would be added and pushed; push nothing.
+        type: boolean
+        default: false
+
+concurrency:
+  group: shared-pins-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: ${{ vars.CI_BOT_CLIENT_ID != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CI_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
+          # Least privilege: pushing to the PR branch needs contents; listing PRs needs read.
+          permission-contents: write
+          permission-pull-requests: read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: kit
+          persist-credentials: false
+      - name: Add the missing releases on each Dependabot bump branch
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          DRY_RUN: ${{ inputs.dry-run || false }}
+        run: |
+          set -euo pipefail
+          mapfile -t branches < <(gh pr list --author app/dependabot --state open --json headRefName --jq '.[].headRefName')
+          echo "open Dependabot PR branches: ${#branches[@]}"
+          # Per command, never persisted: the header lives only in this process's argv.
+          b64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$b64"
+          auth=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $b64")
+          # The App's bot user: <slug>[bot], <user id>+<slug>[bot]@users.noreply.github.com.
+          bot_id=$(gh api "users/${APP_SLUG}[bot]" --jq .id)
+          export GIT_AUTHOR_NAME="${APP_SLUG}[bot]" GIT_AUTHOR_EMAIL="${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          for branch in "${branches[@]}"; do
+            rm -rf pr
+            git init -q pr
+            git -C pr "${auth[@]}" fetch -q --no-tags --depth 1 "https://github.com/$GH_REPO" "refs/heads/$branch"
+            git -C pr checkout -q FETCH_HEAD
+            [ -f pr/lib/shared-pins.nix ] || { echo "$branch: no lib/shared-pins.nix; skipped"; continue; }
+            msg=$(python3 -I kit/scripts/shared-pins-sync.py --write pr)
+            echo "$branch: $msg"
+            if [ -z "$(git -C pr status --porcelain)" ]; then continue; fi
+            git -C pr diff
+            if [ "$DRY_RUN" = true ]; then echo "$branch: dry run, not pushed"; continue; fi
+            git -C pr commit -qam "shared-pins: ${msg#shared-pins: }"
+            # No force: if Dependabot moved the branch since the fetch, the push fails and the
+            # next run retries on the new head.
+            git -C pr "${auth[@]}" push -q "https://github.com/$GH_REPO" "HEAD:refs/heads/$branch"
+            echo "$branch: pushed $(git -C pr rev-parse --short HEAD)"
+          done

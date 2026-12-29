@@ -18,9 +18,11 @@ here reach every consumer on its next lock bump, so treat each default as a flee
   consumer's `files:*` drift check turns red on its next lock bump. A new check is opt-in
   (the template turns it on), for the same reason.
 - **Shared pins.** `lib/shared-pins.nix` lists kattakath/.github releases, newest first; the
-  `shared-pins-current` check fails until every pin here equals its head. When Dependabot
-  bumps a pin to a new release, add that release to the list in the same PR, with its `date`
-  (the GitHub Release's publishedAt; the pin window's cooldown reads it).
+  `shared-pins-current` check fails until every pin here equals its head. Never edit it by
+  hand: on a Dependabot bump PR, the `shared-pins-sync` workflow adds the new releases'
+  {tag, rev, date} from the Releases API (`scripts/shared-pins-sync.py --write`; run it
+  locally with `gh` for a hand bump), and ci's gate fails when a listed rev or date differs
+  from the API.
 - **Template callers are a canon.** `repoKit.shape.callers` compares a consumer's
   arm-dependabot, status-labels and update-flake-lock workflows with `template/`'s copies, so
   any change there except comments turns every opted-in repository red on its next lock bump.

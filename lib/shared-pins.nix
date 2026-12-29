@@ -8,10 +8,11 @@
 #
 # One source with the template: repo-kit's `shared-pins-current` check fails until every pin
 # in this repository (template included) equals the head, so when Dependabot bumps a pin to a
-# new release, that PR stays red until the release is added here.
+# new release, that PR stays red until shared-pins-sync adds the release here.
 # `date` is the GitHub Release's publishedAt: the pin window counts a release that was the
 # newest at any time in the cooldown before the head's date (repoKit.shape.cooldownDays).
-# Source: `gh release list -R kattakath/.github --json tagName,publishedAt` (2026-12-28).
+# Written by scripts/shared-pins-sync.py --write from the Releases API (the shared-pins-sync
+# workflow runs it on Dependabot bump PRs); ci's gate runs --check against the API.
 [
   {
     tag = "v1.3.0";

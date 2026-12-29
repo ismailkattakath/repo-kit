@@ -34,6 +34,12 @@ jobs:
       - uses: kattakath/.github/actions/check-version@c0a85dfaf8db96a8caae33990721ba695dcafa5b # v1.3.0
         with:
           paths: actions
+      # lib/shared-pins.nix's rev and date for each release equal the Releases API, and no
+      # release is missing between its tail and head (a flake check has no network; this does).
+      - name: shared pins match the kattakath/.github Releases API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/shared-pins-sync.py --check
       - uses: ./actions/no-ai-trailer
       - if: ${{ !cancelled() }}
         uses: kattakath/.github/actions/gate@c0a85dfaf8db96a8caae33990721ba695dcafa5b # v1.3.0
