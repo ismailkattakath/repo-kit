@@ -30,10 +30,24 @@ permissions:
 
 jobs:
   sync:
-    if: ${{ vars.CI_BOT_CLIENT_ID != '' }}
+    # Skipped only in a fork, where the CI App's credentials legitimately don't exist. By
+    # repository name: a schedule event carries no payload, so github.event.repository.fork
+    # is empty there.
+    if: ${{ github.repository == 'ismailkattakath/repo-kit' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # Fail closed: a missing credential must turn this run red, not skip it green while the
+      # list stops moving (the skip-when-unset pattern, fleet audit d3b-27 / d3c-42).
+      - name: The CI App's credentials are set
+        env:
+          CLIENT_ID: ${{ vars.CI_BOT_CLIENT_ID }}
+          HAS_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY != '' }}
+        run: |
+          set -euo pipefail
+          [ -n "$CLIENT_ID" ] || { echo "::error::repository variable CI_BOT_CLIENT_ID is not set: shared-pins-sync cannot mint the CI App token, so Dependabot bump PRs get no shared-pins entries"; exit 1; }
+          [ "$HAS_KEY" = true ] || { echo "::error::repository secret CI_BOT_APP_PRIVATE_KEY is not set: shared-pins-sync cannot mint the CI App token"; exit 1; }
+          echo "CI App credentials present"
       - id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
