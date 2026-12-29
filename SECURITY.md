@@ -45,7 +45,7 @@ Please include:
 
 | Stage | Target |
 |---|---|
-| Acknowledgement and initial assessment | within **7 days** (the same target as the owner-wide policy, `community/SECURITY.md`) |
+| Acknowledgement and initial assessment | the owner-wide target, stated in [`community/SECURITY.md`](community/SECURITY.md) |
 | Fix published, or a stated timeline | within **30 days** |
 
 This is a small project maintained in spare time — those are honest targets, not a
