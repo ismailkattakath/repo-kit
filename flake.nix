@@ -85,6 +85,9 @@
           # The kit passes its own repo-shape check (CLAUDE.md, attribution, LICENSE, the
           # shared CI jobs, current kattakath/.github pins).
           shape.enable = true;
+          # No heartbeat for repo-kit's own lock bump: the healthchecks registry is at its plan
+          # cap (operator, 2026-12-28); a failed bump still shows as a red run.
+          shape.heartbeat = false;
           # Its own callers match the template's, pins and the heartbeat slug aside.
           shape.callers = [
             "arm-dependabot.yml"
@@ -279,6 +282,7 @@
                       pins = import ./lib/shared-pins.nix;
                       maxBehind = 1;
                       cooldownDays = 7;
+                      heartbeat = true;
                       claudeMdMaxBytes = 100;
                       fleetOwners = [ "kattakath" ];
                       jobs = [
@@ -328,6 +332,11 @@
                   fixture; rm f/.github/workflows/status-labels.yml; expect_fail no-labels "calls status-labels"
                   fixture; rm f/.github/workflows/update-flake-lock.yml; expect_fail no-lock-bump "calls update-flake-lock"
                   fixture; sed -i '/heartbeat-slug:/d' f/.github/workflows/update-flake-lock.yml; expect_fail no-heartbeat "no heartbeat-slug"
+                  fixture; sed -i '/heartbeat-slug:/d' f/.github/workflows/update-flake-lock.yml
+                  sed 's/"heartbeat":true/"heartbeat":false/' ${cfg} > nohb.json
+                  grep -qF '"heartbeat":false' nohb.json
+                  python3 -I ${./scripts/repo-shape.py} nohb.json f >/dev/null
+                  echo "no heartbeat-slug passes with heartbeat = false"
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@a902bd23874fac263d47e9dd2f70c96dd945ea61 # v1.2.0/' $ci; expect_fail two-behind "is stale"
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@main/' $ci; expect_fail floating "must be"
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@c3ee8525c92805251696f4c38c774cc3fc73054e # v1.2.3/' $ci; expect_fail lying-comment "names"

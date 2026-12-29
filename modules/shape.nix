@@ -71,6 +71,11 @@ in
       default = jobNames;
       description = "The shared CI jobs required. Drop one only with a reason recorded beside the option.";
     };
+    heartbeat = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Require update-flake-lock to pass a heartbeat-slug (a healthchecks.io dead man's switch). Set false only with the reason beside it, e.g. the registry is at its plan cap.";
+    };
     callers = mkOption {
       type = types.listOf (types.enum callerFiles);
       default = [ ];
@@ -92,6 +97,7 @@ in
                 inherit (cfg)
                   claudeMdMaxBytes
                   cooldownDays
+                  heartbeat
                   jobs
                   fleetOwners
                   ;

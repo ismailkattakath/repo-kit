@@ -11,6 +11,7 @@ Config keys:
   pinsOnly      true: check only the pins (shared-pins-current)
   claudeMdMaxBytes  CLAUDE.md size ceiling, or null for none
   jobs          the shared CI jobs required, by name (see JOBS)
+  heartbeat     false: update-flake-lock need not pass a heartbeat-slug (default true)
   fleetOwners   GitHub owners whose flake inputs must be locked once (no `<input>_N` node)
   callers       absent, or {"canonDir", "files"}: each caller equals canonDir's copy, after
                 normalising comments, pins and per-repo inputs (check_callers)
@@ -108,7 +109,7 @@ def check_jobs(src, cfg, errors):
         hits = [f for f, us in uses.items() if any(re.search(JOBS[job], u) for u in us)]
         if not hits:
             errors.append(f"CI job missing: no workflow under .github/ calls {job} (`uses: ...{JOBS[job]}`)")
-        elif job == "update-flake-lock" and not any(re.search(r"^\s*heartbeat-slug:\s*\S", files[f], re.M) for f in hits):
+        elif job == "update-flake-lock" and cfg.get("heartbeat", True) and not any(re.search(r"^\s*heartbeat-slug:\s*\S", files[f], re.M) for f in hits):
             errors.append("CI job update-flake-lock passes no heartbeat-slug: a weekly bump that silently stops goes unnoticed")
 
 
