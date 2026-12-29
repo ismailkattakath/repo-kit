@@ -34,7 +34,7 @@ jobs:
       # Fails when a commit in this event's range carries AI attribution (a Co-Authored-By
       # trailer naming Claude, a Claude-Session trailer, a Claude Code footer). Here, not in a
       # local hook, because Codespaces pushes and squash merges skip every local hook.
-      - uses: ismailkattakath/repo-kit/actions/no-ai-trailer@9edbc53771407313ea60dbb517817d410fd434ac # v1.0.0
+      - uses: ismailkattakath/repo-kit/actions/no-ai-trailer@7f93b70f8ca6965c98fdfb3e6049592b9b33a13b # v1.2.1
       - if: ${{ !cancelled() }}
         uses: kattakath/.github/actions/gate@72ee7b2a4568ec6f409ccdd836cb66edbf96dead # v1.4.0
         with:
