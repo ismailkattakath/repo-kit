@@ -32,6 +32,13 @@
         # The repo-shape check: CLAUDE.md, the attribution block, LICENSE, the shared CI jobs
         # in .github/workflows, and kattakath/.github pins no more than one release behind.
         shape.enable = true;
+        # The thin callers stay as `init` copied them: permissions, triggers, guards and secrets
+        # match repo-kit's template; pins, comments and per-repo inputs may differ.
+        shape.callers = [
+          "arm-dependabot.yml"
+          "status-labels.yml"
+          "update-flake-lock.yml"
+        ];
       };
 
       perSystem =

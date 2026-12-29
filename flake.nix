@@ -59,6 +59,8 @@
           lib.namesGate = namesGate.namesGate;
           lib.secretExec = import ./lib/secret-exec.nix { inherit (inputs.nixpkgs) lib; };
           lib.cliSpecDrift = import ./lib/cli-spec-drift.nix { };
+          # The fleet's Nix formatters, a treefmt-nix module (the kit imports it too).
+          lib.treefmtBase = ./lib/treefmt-base.nix;
           templates.default = {
             path = ./template;
             description = "A repository in the fleet's shape (repo-kit)";
@@ -83,6 +85,12 @@
           # The kit passes its own repo-shape check (CLAUDE.md, attribution, LICENSE, the
           # shared CI jobs, current kattakath/.github pins).
           shape.enable = true;
+          # Its own callers match the template's, pins and the heartbeat slug aside.
+          shape.callers = [
+            "arm-dependabot.yml"
+            "status-labels.yml"
+            "update-flake-lock.yml"
+          ];
           # repo-kit is public: its own source passes the names gate it now owns.
           namesGate.enable = true;
         };
@@ -270,6 +278,7 @@
                     builtins.toJSON {
                       pins = import ./lib/shared-pins.nix;
                       maxBehind = 1;
+                      cooldownDays = 7;
                       claudeMdMaxBytes = 100;
                       fleetOwners = [ "kattakath" ];
                       jobs = [
@@ -279,6 +288,14 @@
                         "update-flake-lock"
                         "status-labels"
                       ];
+                      callers = {
+                        canonDir = "${./template/.github/workflows}";
+                        files = [
+                          "arm-dependabot.yml"
+                          "status-labels.yml"
+                          "update-flake-lock.yml"
+                        ];
+                      };
                     }
                   );
                 in
@@ -314,8 +331,12 @@
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@a902bd23874fac263d47e9dd2f70c96dd945ea61 # v1.2.0/' $ci; expect_fail two-behind "is stale"
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@main/' $ci; expect_fail floating "must be"
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@c3ee8525c92805251696f4c38c774cc3fc73054e # v1.2.3/' $ci; expect_fail lying-comment "names"
-                  fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@4cc50a31fb54f0a73da2358e90730d3310450446 # v1.2.2/' $ci; check f >/dev/null
+                  fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@f56c639850e886603466e77e90d0fb28bc701ee8 # v1.2.4/' $ci; check f >/dev/null
                   echo "one behind passes"
+                  # v1.2.1 is 4 releases behind v1.3.0, but its successor (v1.2.2, 2026-12-22) came
+                  # out within 7 days of the head (2026-12-29): a consumer in cooldown, so it passes.
+                  fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@c3ee8525c92805251696f4c38c774cc3fc73054e # v1.2.1/' $ci; check f >/dev/null
+                  echo "newest within the cooldown passes"
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@0000000000000000000000000000000000000000 # v9.0.0/' $ci; check f >/dev/null
                   echo "newer than the kit passes"
 
@@ -348,6 +369,20 @@
                   lock() {  # $1 the duplicate node's owner
                     printf '{"nodes":{"kattakath-skills":{"locked":{"owner":"kattakath"}},"kattakath-skills_2":{"locked":{"owner":"%s"}},"nixpkgs":{"locked":{"owner":"NixOS"}},"nixpkgs_2":{"locked":{"owner":"NixOS"}}},"root":"root","version":7}\n' "$1" > f/flake.lock
                   }
+                  # callers: the template's copy is the canon; what may differ passes, the rest fails.
+                  labels=f/.github/workflows/status-labels.yml bump=f/.github/workflows/update-flake-lock.yml
+                  arm=f/.github/workflows/arm-dependabot.yml
+                  fixture; sed -i -e 's/^# Thin.*/# reworded comment/' -e '/^$/d' $arm
+                  sed -i -e 's/@NAME@/x/' -e 's|^\(      heartbeat-slug:.*\)|\1\n      inputs-exclude: "y"\n      pre-land-run: "nix run .#write-files"|' $bump
+                  sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@f56c639850e886603466e77e90d0fb28bc701ee8 # v1.2.4/' $labels
+                  check f >/dev/null
+                  echo "callers: comments, blank lines, pins and per-repo inputs pass"
+                  fixture; sed -i 's/pull-requests: write/pull-requests: read/' $labels; expect_fail caller-permissions "status-labels.yml:18"
+                  fixture; sed -i 's/, synchronize]/]/' $labels; expect_fail caller-trigger "differs from repo-kit's template"
+                  fixture; sed -i '/^    if: /d' $arm; expect_fail caller-guard "arm-dependabot.yml"
+                  fixture; sed -i '/hc-ping-key:/d' $bump; expect_fail caller-ends-early "ends early"
+                  fixture; printf '      extra: 1\n' >> $bump; expect_fail caller-extra "is not in repo-kit's template"
+                  fixture; rm $labels; expect_fail caller-missing "status-labels.yml: missing"
                   fixture; lock kattakath; expect_fail duplicate-lock-node "kattakath-skills_2"
                   fixture; lock someone-else; check f >/dev/null
                   echo "a non-fleet _2 node (nixpkgs_2, a third party) passes"

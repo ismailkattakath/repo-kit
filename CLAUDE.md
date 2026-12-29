@@ -19,7 +19,11 @@ here reach every consumer on its next lock bump, so treat each default as a flee
   (the template turns it on), for the same reason.
 - **Shared pins.** `lib/shared-pins.nix` lists kattakath/.github releases, newest first; the
   `shared-pins-current` check fails until every pin here equals its head. When Dependabot
-  bumps a pin to a new release, add that release to the list in the same PR.
+  bumps a pin to a new release, add that release to the list in the same PR, with its `date`
+  (the GitHub Release's publishedAt; the pin window's cooldown reads it).
+- **Template callers are a canon.** `repoKit.shape.callers` compares a consumer's
+  arm-dependabot, status-labels and update-flake-lock workflows with `template/`'s copies, so
+  any change there except comments turns every opted-in repository red on its next lock bump.
 - **Releases.** `VERSION` holds the version; `release` tags `v<VERSION>` after ci passes on
   main. Bump it in the commit that changes what consumers get.
 - `nix flake check` before landing; `nix run .#write-files` after changing a `repoKit` option.

@@ -12,6 +12,7 @@ reaches every repository on its next lock bump. Each is proved by `checks.lib-tw
 | `cliSpecDrift { pkgs, cli, doc, regenerate, setup ? "", name ? "cli-spec-drift" }` | a check that fails when `doc` differs from `<cli> cli spec --format md`, or when a drifted copy passes `--check` | `checks.cli-spec-drift` in both `nix/consumer.nix` |
 | `dependabot { ... }` | the fleet's Dependabot file, outside the module | see [generated-files.md](generated-files.md#dependabot) |
 | `systems` | the systems list the module defaults to | |
+| `treefmtBase` | a treefmt-nix module: nixfmt, deadnix, statix and their priorities, all `mkDefault` (the kit's `treefmt` imports it) | the same three declared in kit.nix and in kattakath/nix-config's treefmt.nix (d3a-13) |
 
 `repoKit.namesGate.enable = true` adds `checks.no-consumer-names` (`namesGate` over the flake's
 own source) to a consumer; set `privateNames` only from outside the tree.
@@ -23,6 +24,8 @@ own source) to a consumer; set `privateNames` only from outside the tree.
 - **secretExec:** replace the `declare -A items` … `run=(secret exec …)` block with
   `lib.secretExec { inherit secretItems; hint = "mkConsumer"; }` before the text, then
   `secret_exec_run "$exe" "''${names[@]}"`. The messages and exit codes are unchanged.
+- **treefmtBase:** in a flake that does not import the kit, `imports = [ inputs.repo-kit.lib.treefmtBase ];`
+  in its treefmt-nix config, then drop its own nixfmt/deadnix/statix lines; extra formatters stay.
 - **cliSpecDrift:** replace the hand-written `cli-spec-drift` derivation; `setup` carries what the
   CLI needs (scrape-harness: `SCRAPE_HARNESS_PIPELINE`, the data and state env vars).
 

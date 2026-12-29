@@ -4,17 +4,21 @@ Run by the `repo-shape` flake check (modules/shape.nix), which writes CONFIG_JSO
 repoKit.shape options and lib/shared-pins.nix. Prints every failure, then exits 1 if any.
 
 Config keys:
-  pins          kattakath/.github releases, newest first: [{"tag", "rev"}]
+  pins          kattakath/.github releases, newest first: [{"tag", "rev", "date"}]
   maxBehind     how many releases behind the head a pin may be
+  cooldownDays  also allow a release that was the newest within this many days of the head
   exact         true: every pin must equal the head (repo-kit's own shared-pins-current)
   pinsOnly      true: check only the pins (shared-pins-current)
   claudeMdMaxBytes  CLAUDE.md size ceiling, or null for none
   jobs          the shared CI jobs required, by name (see JOBS)
   fleetOwners   GitHub owners whose flake inputs must be locked once (no `<input>_N` node)
+  callers       absent, or {"canonDir", "files"}: each caller equals canonDir's copy, after
+                normalising comments, pins and per-repo inputs (check_callers)
 Also, always: no early-closing reader (`| grep -q/-l/-m`, `| head`, `| sed …q`) in a shell
 context that runs under pipefail (READERS).
 """
 
+import datetime
 import json
 import pathlib
 import re
@@ -36,6 +40,10 @@ TAG_COMMENT = re.compile(r"^\s*#\s*(v\d+\.\d+\.\d+)\b")
 ATTRIBUTION = {"commit": "", "pr": "", "sessionUrl": False}
 
 
+def when(iso):
+    return datetime.datetime.fromisoformat(iso.replace("Z", "+00:00"))
+
+
 def semver(tag):
     return tuple(int(x) for x in tag.lstrip("v").split("."))
 
@@ -53,6 +61,15 @@ def check_pins(src, cfg, errors):
     pins = cfg["pins"]
     head = pins[0]
     allowed = pins[: 1 if cfg.get("exact") else cfg["maxBehind"] + 1]
+    if not cfg.get("exact") and cfg.get("cooldownDays"):
+        # Releases cluster (two in one evening, 2026-12-28), and Dependabot's cooldown holds a
+        # consumer back by days, not by releases. So a release also passes while it was the
+        # newest at some moment in the cooldown before the head: its successor came out no
+        # earlier than head.date - cooldownDays. Same-day releases then count as one step.
+        cutoff = when(head["date"]) - datetime.timedelta(days=cfg["cooldownDays"])
+        for newer, p in zip(pins, pins[1:]):
+            if when(newer["date"]) >= cutoff and p not in allowed:
+                allowed.append(p)
     by_tag = {p["tag"]: p["rev"] for p in pins}
     seen = 0
     for f in workflow_files(src):
@@ -185,6 +202,54 @@ def check_lock(src, cfg, errors):
             errors.append(f"flake.lock: fleet input `{m.group(1)}` is locked twice (`{name}`, {owner}); add a `follows` so the repository has one rev of it")
 
 
+# The thin callers are copied by `init`, not generated: a generated file would fight every
+# Dependabot pin bump (files:<path> compares exact bytes; operator, 2026-12-28). So each is
+# compared with the template's copy, the canonical text, after normalising what may differ:
+# comments, blank lines, the `@<sha> # vX.Y.Z` pin and the per-repo `with:` inputs below.
+# Permissions, triggers, concurrency, guards and secrets must match.
+CALLER_INPUTS = re.compile(r"^\s*(heartbeat-slug|inputs-exclude|pre-land-run|pre-land-commit-msg|runs-on):")
+CALLER_PIN = re.compile(r"(kattakath/\.github/\S+)@[0-9a-f]{40}")
+
+
+def caller_lines(text):
+    out = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if re.match(r"^\s*#", line) or not line.strip():
+            continue
+        line = re.sub(r"\s+#\s.*$", "", line).rstrip()
+        if CALLER_INPUTS.match(line):
+            continue
+        out.append((n, CALLER_PIN.sub(r"\1@PIN", line)))
+    return out
+
+
+def check_callers(src, cfg, errors):
+    callers = cfg.get("callers")
+    if not callers:
+        return
+    canon_dir = pathlib.Path(callers["canonDir"])
+    for name in callers["files"]:
+        rel = f".github/workflows/{name}"
+        mine = src / rel
+        if not mine.is_file():
+            errors.append(f"{rel}: missing; copy it from repo-kit's template (repoKit.shape.callers)")
+            continue
+        want = [line for _, line in caller_lines((canon_dir / name).read_text())]
+        have = caller_lines(mine.read_text())
+        for i, w in enumerate(want):
+            if i >= len(have):
+                errors.append(f"{rel}: ends early; repo-kit's template continues with `{w.strip()}`")
+                break
+            n, h = have[i]
+            if h != w:
+                errors.append(f"{rel}:{n}: `{h.strip()}` differs from repo-kit's template `{w.strip()}`")
+                break
+        else:
+            if len(have) > len(want):
+                n, h = have[len(want)]
+                errors.append(f"{rel}:{n}: `{h.strip()}` is not in repo-kit's template")
+
+
 def main():
     cfg = json.loads(pathlib.Path(sys.argv[1]).read_text())
     src = pathlib.Path(sys.argv[2])
@@ -195,6 +260,7 @@ def main():
         check_jobs(src, cfg, errors)
         check_pipefail_grep(src, errors)
         check_lock(src, cfg, errors)
+        check_callers(src, cfg, errors)
     for e in errors:
         print(f"repo-shape: {e}", file=sys.stderr)
     if errors:

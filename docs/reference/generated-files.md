@@ -29,7 +29,8 @@ one text covers the whole owner. A local copy anywhere else would shadow the def
 | `.claude/settings.json` carries the fleet's `attribution` block | `repoKit.claude.enable` writes it |
 | `LICENSE` at the root | `repoKit.license` writes it |
 | a workflow `uses:` each shared job: `gitleaks`, `no-ai-trailer`, `arm-dependabot`, `update-flake-lock` (with a `heartbeat-slug`), `status-labels` | `repoKit.shape.jobs` (the template's workflows carry all five) |
-| every `kattakath/.github` pin is `@<sha> # vX.Y.Z`, the comment matches the sha, and the tag is at most `sharedPinMaxBehind` (default 1) releases behind [`lib/shared-pins.nix`](../../lib/shared-pins.nix)'s head; a newer tag passes | `repoKit.shape.sharedPinMaxBehind` |
+| every `kattakath/.github` pin is `@<sha> # vX.Y.Z`, the comment matches the sha, and the tag is at most `sharedPinMaxBehind` (default 1) releases behind [`lib/shared-pins.nix`](../../lib/shared-pins.nix)'s head, or was still the newest release within `cooldownDays` (default 7) of the head's date; a newer tag passes | `repoKit.shape.sharedPinMaxBehind`, `repoKit.shape.cooldownDays` |
+| each workflow in `callers` (opt-in; the template sets `arm-dependabot.yml`, `status-labels.yml`, `update-flake-lock.yml`) equals the template's copy, except comments, blank lines, the pin and the per-repo `with:` inputs (`heartbeat-slug`, `inputs-exclude`, `pre-land-run`, `pre-land-commit-msg`, `runs-on`). Copied, not generated, so Dependabot keeps moving the pins | `repoKit.shape.callers` |
 
 It is opt-in because consumers track repo-kit's `main`: a default-on check would turn each
 consumer's next lock bump red before the repository is fixed.

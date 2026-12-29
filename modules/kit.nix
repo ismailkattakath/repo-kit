@@ -402,16 +402,8 @@ in
 
         treefmt = {
           projectRootFile = "flake.nix";
-          # nixfmt formats; deadnix (unused bindings) and statix (anti-patterns) lint-fix, the
-          # same three as kattakath/nix-config's treefmt.nix, run in the same order there.
-          programs.nixfmt.enable = lib.mkDefault true;
-          programs.deadnix.enable = lib.mkDefault true;
-          programs.statix.enable = lib.mkDefault true;
-          settings.formatter = {
-            deadnix.priority = lib.mkDefault 1;
-            statix.priority = lib.mkDefault 2;
-            nixfmt.priority = lib.mkDefault 3;
-          };
+          # The fleet's formatters from their one home, also exported as lib.treefmtBase.
+          imports = [ ../lib/treefmt-base.nix ];
           # Generated files belong to their `files:` drift checks; a formatter rewriting one
           # would fight them.
           settings.global.excludes = builtins.attrNames config.files.file;

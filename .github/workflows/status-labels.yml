@@ -20,4 +20,4 @@ permissions:
 
 jobs:
   sync:
-    uses: kattakath/.github/.github/workflows/status-labels.yml@840fc2eb3b0fd704ce0ed50a8ff8a7643dafff3a # v1.2.3
+    uses: kattakath/.github/.github/workflows/status-labels.yml@c0a85dfaf8db96a8caae33990721ba695dcafa5b # v1.3.0
