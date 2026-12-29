@@ -30,10 +30,10 @@ permissions:
 
 jobs:
   sync:
-    # Skipped only in a fork, where the CI App's credentials legitimately don't exist. By
-    # repository name: a schedule event carries no payload, so github.event.repository.fork
-    # is empty there.
-    if: ${{ github.repository == 'ismailkattakath/repo-kit' }}
+    # A fork has no CI App: skip there, and only there (kattakath/.github bump-repo-entry-rev.yml,
+    # the same guard). A schedule never runs in a fork, so its empty payload runs the job; a
+    # dispatch carries repository.fork. No hardcoded name, so a rename or transfer still runs.
+    if: ${{ !github.event.repository.fork }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -68,7 +68,15 @@ jobs:
           DRY_RUN: ${{ inputs.dry-run || false }}
         run: |
           set -euo pipefail
-          mapfile -t branches < <(gh pr list --author app/dependabot --state open --json headRefName --jq '.[].headRefName')
+          # Captured first, so errexit sees a failed `gh` (inside `< <(…)` it cannot, and an
+          # API failure would read as zero PRs and a green run).
+          # No `--author`: it routes through the search API, which answers a missing or renamed
+          # repository with `[]` and exit 0 (measured, gh 2.106.1). The plain listing fails there,
+          # and the author filter is the one arm-dependabot's reusable uses.
+          out=$(gh pr list --state open --limit 200 --json headRefName,author \
+            --jq '.[] | select(.author.login == "dependabot" or .author.login == "app/dependabot") | .headRefName')
+          branches=()
+          if [ -n "$out" ]; then mapfile -t branches <<<"$out"; fi
           echo "open Dependabot PR branches: ${#branches[@]}"
           # Per command, never persisted: the header lives only in this process's argv.
           b64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
