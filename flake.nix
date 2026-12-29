@@ -342,8 +342,9 @@
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@c3ee8525c92805251696f4c38c774cc3fc73054e # v1.2.3/' $ci; expect_fail lying-comment "names"
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@f56c639850e886603466e77e90d0fb28bc701ee8 # v1.2.4/' $ci; check f >/dev/null
                   echo "one behind passes"
-                  # v1.2.1 is 4 releases behind v1.3.0, but its successor (v1.2.2, 2026-12-22) came
-                  # out within 7 days of the head (2026-12-29): a consumer in cooldown, so it passes.
+                  # v1.2.1 is 6 releases behind the head (v1.4.0), but its successor (v1.2.2,
+                  # 2026-12-22) came out within 7 days of the head (2026-12-29): a consumer in
+                  # cooldown, so it passes. Moves with the head; re-check when the list grows.
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@c3ee8525c92805251696f4c38c774cc3fc73054e # v1.2.1/' $ci; check f >/dev/null
                   echo "newest within the cooldown passes"
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@0000000000000000000000000000000000000000 # v9.0.0/' $ci; check f >/dev/null

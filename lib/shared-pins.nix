@@ -15,6 +15,16 @@
 # workflow runs it on Dependabot bump PRs); ci's gate runs --check against the API.
 [
   {
+    tag = "v1.4.0";
+    rev = "72ee7b2a4568ec6f409ccdd836cb66edbf96dead";
+    date = "2026-12-29T02:57:38Z";
+  }
+  {
+    tag = "v1.3.1";
+    rev = "4315d7c61eaa3a76a45a46854f47cd4b642169af";
+    date = "2026-12-29T02:10:59Z";
+  }
+  {
     tag = "v1.3.0";
     rev = "c0a85dfaf8db96a8caae33990721ba695dcafa5b";
     date = "2026-12-29T00:03:29Z";
