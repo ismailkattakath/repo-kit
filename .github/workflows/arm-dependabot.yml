@@ -6,7 +6,7 @@ name: arm-dependabot
 #
 # This repo is user-owned, so the kattakath org's CI_BOT_CLIENT_ID / CI_BOT_APP_PRIVATE_KEY
 # never reach it: both are set on the repo, as in ismailkattakath/userscripts. Until they are,
-# the job is skipped rather than red every six hours.
+# every run is red (the App token step fails on an empty client-id), never skipped green.
 on:
   schedule:
     - cron: "41 */6 * * *" # off the hour: GitHub delays and drops runs at peak
@@ -19,7 +19,9 @@ permissions:
   pull-requests: read
 jobs:
   arm:
-    if: ${{ vars.CI_BOT_CLIENT_ID != '' }}
+    # Skip only in a fork, which has no CI App. A schedule never runs in a fork, so its empty
+    # payload runs the job; a dispatch carries repository.fork.
+    if: ${{ !github.event.repository.fork }}
     uses: kattakath/.github/.github/workflows/arm-dependabot.yml@72ee7b2a4568ec6f409ccdd836cb66edbf96dead # v1.4.0
     with:
       client-id: ${{ vars.CI_BOT_CLIENT_ID }}

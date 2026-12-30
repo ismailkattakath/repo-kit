@@ -390,6 +390,10 @@
                   fixture; sed -i 's/pull-requests: write/pull-requests: read/' $labels; expect_fail caller-permissions "status-labels.yml:18"
                   fixture; sed -i 's/, synchronize]/]/' $labels; expect_fail caller-trigger "differs from repo-kit's template"
                   fixture; sed -i '/^    if: /d' $arm; expect_fail caller-guard "arm-dependabot.yml"
+                  # The old skip-when-unset guard (canon finding F51) is a drift, not a pass.
+                  q=$(printf '\047\047')
+                  fixture; sed -i "s/^    if: .*/    if: \''${{ vars.CI_BOT_CLIENT_ID != $q }}/" $bump
+                  expect_fail caller-guard-unset "update-flake-lock.yml"
                   fixture; sed -i '$d' $bump; expect_fail caller-ends-early "ends early"
                   fixture; printf '      extra: 1\n' >> $bump; expect_fail caller-extra "is not in repo-kit's template"
                   fixture; rm $labels; expect_fail caller-missing "status-labels.yml: missing"
