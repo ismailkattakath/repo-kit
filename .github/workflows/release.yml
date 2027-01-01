@@ -22,4 +22,4 @@ permissions:
 
 jobs:
   tag:
-    uses: kattakath/.github/.github/workflows/release.yml@72ee7b2a4568ec6f409ccdd836cb66edbf96dead # v1.4.0
+    uses: kattakath/.github/.github/workflows/release.yml@babb91de1264dbeb47906db67f8fc7879632645c # v1.6.0

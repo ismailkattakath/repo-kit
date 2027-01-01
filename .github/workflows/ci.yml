@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       # Consumers pin actions/** by `@<sha> # vX.Y.Z`, so a change there without a VERSION bump
       # would ship no tag their Dependabot can offer (kattakath/.github's one check).
-      - uses: kattakath/.github/actions/check-version@72ee7b2a4568ec6f409ccdd836cb66edbf96dead # v1.4.0
+      - uses: kattakath/.github/actions/check-version@babb91de1264dbeb47906db67f8fc7879632645c # v1.6.0
         with:
           paths: actions
       # lib/shared-pins.nix's rev and date for each release equal the Releases API, and no
@@ -42,17 +42,17 @@ jobs:
         run: python3 -I scripts/shared-pins-sync.py --check
       - uses: ./actions/no-ai-trailer
       - if: ${{ !cancelled() }}
-        uses: kattakath/.github/actions/gate@72ee7b2a4568ec6f409ccdd836cb66edbf96dead # v1.4.0
+        uses: kattakath/.github/actions/gate@babb91de1264dbeb47906db67f8fc7879632645c # v1.6.0
         with:
           needs: ${{ toJSON(needs) }}
           expect: '{"gitleaks": true, "flake-check": true}'
 
   # gitleaks over all history, through the ONE shared reusable (kattakath/.github gitleaks.yml).
   gitleaks:
-    uses: kattakath/.github/.github/workflows/gitleaks.yml@72ee7b2a4568ec6f409ccdd836cb66edbf96dead # v1.4.0
+    uses: kattakath/.github/.github/workflows/gitleaks.yml@babb91de1264dbeb47906db67f8fc7879632645c # v1.6.0
 
   # Every flake check on both Linux arches, through the ONE shared reusable workflow
   # (kattakath/.github nix-flake-check.yml): the devShell's toolchain, treefmt and each
   # generated file's drift check (files:<path>).
   flake-check:
-    uses: kattakath/.github/.github/workflows/nix-flake-check.yml@72ee7b2a4568ec6f409ccdd836cb66edbf96dead # v1.4.0
+    uses: kattakath/.github/.github/workflows/nix-flake-check.yml@babb91de1264dbeb47906db67f8fc7879632645c # v1.6.0
