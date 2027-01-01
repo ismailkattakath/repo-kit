@@ -1,5 +1,5 @@
 # lib.adultVocab and lib.namesGate: the ONE home of the public-tree names gate (fleet d3b-14,
-# policy-home-coupling). Moved from ismailkattakath/scrape-harness flake.nix (lib.adultVocab,
+# policy-home-coupling). Moved from kattakath/scrape-harness flake.nix (lib.adultVocab,
 # lib.namesGate; decision SH-0001 there), which nix-apify consumed through a scrape-harness input
 # only for this. Behaviour and messages are unchanged, so a consumer switches by changing the input.
 { lib }:
