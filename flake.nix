@@ -340,9 +340,9 @@
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@a902bd23874fac263d47e9dd2f70c96dd945ea61 # v1.2.0/' $ci; expect_fail two-behind "is stale"
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@main/' $ci; expect_fail floating "must be"
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@c3ee8525c92805251696f4c38c774cc3fc73054e # v1.2.3/' $ci; expect_fail lying-comment "names"
-                  fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@bdc0066a13474d8e48ccf9d931179d5aec8aa3f9 # v1.8.0/' $ci; check f >/dev/null
+                  fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@838bb413555068e6a2bd0c7156b5c73eaa3927b9 # v1.8.1/' $ci; check f >/dev/null
                   echo "one behind passes"
-                  # v1.2.3 is 13 releases behind the head (v1.8.1), but its successor (v1.2.4,
+                  # v1.2.3 is 14 releases behind the head (v1.9.0), but its successor (v1.2.4,
                   # 2026-12-28) came out within 7 days of the head (2027-01-02): a consumer in
                   # cooldown, so it passes. Moves with the head; re-check when the list grows.
                   fixture; sed -i 's/@[0-9a-f]\{40\} # v[0-9.]*/@840fc2eb3b0fd704ce0ed50a8ff8a7643dafff3a # v1.2.3/' $ci; check f >/dev/null

@@ -20,10 +20,10 @@ permissions:
 jobs:
   # gitleaks over all history, through the ONE shared reusable (kattakath/.github gitleaks.yml).
   gitleaks:
-    uses: kattakath/.github/.github/workflows/gitleaks.yml@838bb413555068e6a2bd0c7156b5c73eaa3927b9 # v1.8.1
+    uses: kattakath/.github/.github/workflows/gitleaks.yml@2acf5c6431bff30f49136559c3dc4c6e8e078efa # v1.9.0
 
   flake-check:
-    uses: kattakath/.github/.github/workflows/nix-flake-check.yml@838bb413555068e6a2bd0c7156b5c73eaa3927b9 # v1.8.1
+    uses: kattakath/.github/.github/workflows/nix-flake-check.yml@2acf5c6431bff30f49136559c3dc4c6e8e078efa # v1.9.0
 
   gate:
     if: ${{ !cancelled() }}
@@ -36,7 +36,7 @@ jobs:
       # local hook, because Codespaces pushes and squash merges skip every local hook.
       - uses: ismailkattakath/repo-kit/actions/no-ai-trailer@7f93b70f8ca6965c98fdfb3e6049592b9b33a13b # v1.2.1
       - if: ${{ !cancelled() }}
-        uses: kattakath/.github/actions/gate@838bb413555068e6a2bd0c7156b5c73eaa3927b9 # v1.8.1
+        uses: kattakath/.github/actions/gate@2acf5c6431bff30f49136559c3dc4c6e8e078efa # v1.9.0
         with:
           needs: ${{ toJSON(needs) }}
           expect: '{"gitleaks": true, "flake-check": true}'
